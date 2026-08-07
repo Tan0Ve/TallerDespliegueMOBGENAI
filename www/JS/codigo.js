@@ -11,6 +11,12 @@ function agregarEventos() {
   document
     .querySelector("#btnRegistrarme")
     .addEventListener("click", registrar);
+  document
+    .querySelector("#btnIniciarSesion")
+    .addEventListener("click", tomarDatosLogin);
+  document
+    .querySelector("#btnIngresarJugador")
+    .addEventListener("click", cargarDatosJugador);
 }
 
 function mostrarPagina(event) {
@@ -20,6 +26,27 @@ function mostrarPagina(event) {
     cargarPaises();
     document.querySelector("#paginaRegistro").style.display = "block";
   } else if (paginaDestino === "/") {
+    document.querySelector("#paginaLogin").style.display = "block";
+  } else if (paginaDestino === "/HomeUsuario") {
+    document.querySelector("#paginaHomeUsuario").style.display = "block";
+  } else if (paginaDestino === "/Logout") {
+    localStorage.clear();
+    root.push("/");
+  } else if (paginaDestino === "/AgregarJugador") {
+    //agregar validacion de token
+    cargarPosiciones();
+    cargarPaises();
+    document.querySelector("#paginaAgregarJugador").style.display = "block";
+  }
+}
+
+function navegar(roouter) {
+  let paginaDestino = roouter;
+  if (paginaDestino === "/Login") {
+    let token = localStorage.getItem("token");
+    if (token) {
+      document.querySelector("#paginaHomeUsuario").style.display = "block";
+    }
     document.querySelector("#paginaLogin").style.display = "block";
   }
 }
@@ -45,9 +72,12 @@ function cargarPaises() {
         return response.json();
       })
       .then(function (data) {
-        for (let pais of data.paises) {
-          document.querySelector("#selectPaisesRegistro").innerHTML +=
-            `<ion-select-option value="${pais.id}">${pais.nombre}</ion-select-option>`;
+        let selects = document.querySelectorAll(".selectPaises");
+        for (let select of selects) {
+          select.innerHTML = "";
+          for (let pais of data.paises) {
+            select.innerHTML += `<ion-select-option value="${pais.id}">${pais.nombre}</ion-select-option>`;
+          }
         }
       });
   } catch (error) {
@@ -59,7 +89,9 @@ function registrar() {
   try {
     let usuario = document.querySelector("#txtUsuarioRegistro").value;
     let password = document.querySelector("#txtPasswordRegistro").value;
-    let paisResidenciaId = Number(document.querySelector("#selectPaisesRegistro").value);
+    let paisResidenciaId = Number(
+      document.querySelector("#selectPaisesRegistro").value,
+    );
     validarDatosRegistro(usuario, password, paisResidenciaId);
 
     fetch(`${urlBaseAPI}/usuarios`, {
@@ -77,15 +109,16 @@ function registrar() {
         return response.json();
       })
       .then(function (data) {
-        console.log(data)
+        console.log(data);
         if (data.codigo === 200) {
           mostrarMensaje("Registro Exitoso");
+          login(usuario, password);
         } else {
           mostrarMensaje(data.mensaje);
         }
       });
-  } catch(error) {
-    mostrarMensaje(error.message)
+  } catch (error) {
+    mostrarMensaje(error.message);
   }
 }
 function validarDatosRegistro(usuario, password, paisResidenciaId) {
@@ -94,6 +127,181 @@ function validarDatosRegistro(usuario, password, paisResidenciaId) {
   }
   if (paisResidenciaId === -1) {
     throw new Error("Debes seleccionar un pais de residencia");
+  }
+}
+
+function tomarDatosLogin() {
+  let usuario = document.querySelector("#txtNombreUsuarioLogin").value;
+  let password = document.querySelector("#txtPasswordLogin").value;
+  //validar
+  login(usuario, password);
+}
+
+function login(usuario, password) {
+  try {
+    if (usuario.trim().length > 0 && password.trim().length > 0) {
+      fetch(`${urlBaseAPI}/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          usuario: usuario,
+          password: password,
+        }),
+      })
+        .then(function (response) {
+          return response.json();
+        })
+        .then(function (data) {
+          console.log(data);
+          if (data.codigo != 200) {
+            mostrarMensaje("Datos Incorrectos");
+          } else {
+            localStorage.setItem("token", data.token);
+            navegar("/Login");
+          }
+        });
+    } else {
+      mostrarMensaje("Datos Incorrectos");
+    }
+  } catch (error) {
+    error.message;
+  }
+}
+
+function cargarPosiciones() {
+  try {
+    let token = localStorage.getItem("token");
+    if (token) {
+      fetch(`${urlBaseAPI}/posiciones`, {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error("Error al obtener las posiciones");
+          }
+          return response.json();
+        })
+        .then(function (data) {
+          let select = document.querySelector("#selectPosicionJugador");
+          select.innerHTML = "";
+          for (let posicion of data.posiciones) {
+            select.innerHTML += `<ion-select-option value="${posicion.id}">${posicion.nombre}</ion-select-option>`;
+          }
+        });
+    } else {
+      mostrarMensaje(
+        "No tienes permisos para ver estos datos debes inciar sesion",
+      );
+    }
+  } catch (error) {
+    mostrarMensaje(error.message);
+  }
+}
+function cargarDatosJugador() {
+  let pais = document.querySelector("#SelectPaisJugador").value;
+  let nombre = document.querySelector("#txtNombreJugador").value;
+  let posicion = document.querySelector("#selectPosicionJugador").value;
+  let nacimiento = document.querySelector("#fechaNacimientoJugador").value;
+  let comentario = document.querySelector("#txtComentarioJugador").value;
+
+  AgregarJugador(pais, nombre, posicion, nacimiento, comentario);
+}
+async function AnalizarSentimiento(comentario) {
+  try {
+    let token = localStorage.getItem("token");
+    let datos;
+    if (token) {
+      let response = await fetch(`${urlBaseAPI}/genai`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ prompt: comentario }),
+      });
+      let sentimiento = await response.json();
+      if (response.status === 401) {
+        mostrarMensaje("ocurrio un error debes inciar sesion");
+        root.push("/");
+      }
+      if (!response.ok) {
+        mostrarMensaje("ocurrio un error");
+      } else {
+        return sentimiento;
+      }
+    }
+  } catch (error) {
+    mostrarMensaje(error.message);
+  }
+}
+
+async function AgregarJugador(pais, nombre, posicion, nacimiento, comentario) {
+  try {
+    let token = localStorage.getItem("token");
+    let sentimiento = await AnalizarSentimiento(comentario);
+    if (
+      sentimiento.sentiment === "Positivo" ||
+      sentimiento.sentiment === "Neutro"
+    ) {
+      let response = await fetch(`${urlBaseAPI}/jugadores`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          idSeleccion: pais,
+          nombre: nombre,
+          posicion: posicion,
+          fechaNacimiento: nacimiento,
+        }),
+      });
+      let datos = await response.json();
+      if (response.status === 401) {
+        mostrarMensaje("error inicia nuevamente sesion");
+        root.push("/");
+      }
+      if (!response.ok) {
+        mostrarMensaje(datos.mensaje);
+      } else {
+        mostrarMensaje("Jugador agregado correctamente");
+        root.push("/HomeUsuario");
+      }
+    } else {
+      mostrarMensaje("no puede agreagar un jugador con un comentario negativo");
+    }
+  } catch (error) {
+    mostrarMensaje(error.message);
+  }
+}
+
+async function obtenerJugadores() {
+  try {
+    let token = localStorage.getItem("token");
+    let datos;
+    if (token) {
+      let response = await fetch(`${urlBaseAPI}/jugadores`, {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (response.status === 401) {
+        mostrarMensaje("ocurrio un error debes iniciar sesion");
+      } else {
+        datos = await response.json();
+      }
+      if (response.status === 404) {
+        mostrarMensaje(datos.mensaje);
+      } else if (response.ok) {
+      }
+    }
+  } catch (error) {
+    mostrarMensaje(error.message);
   }
 }
 
