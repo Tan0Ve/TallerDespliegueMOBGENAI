@@ -15,6 +15,17 @@
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/npm/@ionic/core/css/ionic.bundle.css"
     />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
     <title>World Cup Fan</title>
   </head>
   <body>
@@ -25,12 +36,19 @@
         <ion-route url="/HomeUsuario" component="paginaHomeUsuario"></ion-route>
         <ion-route url="/Logout" component="paginaLogin"></ion-route>
         <ion-route url="/Login" component="paginaHomeUsuario"></ion-route>
+        <ion-route url="/Mapa" component="PaginaMapaDeUsuarios"></ion-route>
         <ion-route
           url="/AgregarJugador"
           component="paginaAgregarJugador"
         ></ion-route>
       </ion-router>
       <ion-nav></ion-nav>
+
+      <style>
+        #mapa {
+          height: 180px;
+        }
+      </style>
 
       <ion-menu side="end" content-id="main-content">
         <ion-header>
@@ -51,6 +69,9 @@
             </ion-item>
             <ion-item href="/AgregarJugador">
               <ion-label>Agregar Jugador</ion-label>
+            </ion-item>
+            <ion-item href="/Mapa">
+              <ion-label>Mapa de usuarios</ion-label>
             </ion-item>
             <ion-item href="/Logout">
               <ion-label>Cerrar Sesion</ion-label>
@@ -138,8 +159,17 @@
             </ion-buttons>
           </ion-toolbar>
         </ion-heaeder>
-        <ion-content id="listJugadores">
-          <h1></h1>
+        <ion-content>
+          <h1>Jugadores agregados por</h1>
+          <ion-list>
+            <ion-item>
+              <ion-select label="Filtrar por seleccion" id="selectFiltro" label-placement="stacked">
+                <ion-select-option value="-1">Filtrar</ion-select-option>
+              </ion-select>
+            </ion-item>
+          </ion-list>
+
+          <ion-list id="listJugadores"></ion-list>
         </ion-content>
       </ion-page>
 
@@ -201,6 +231,17 @@
             >Añadir Jugador a favoritos</ion-button
           >
         </ion-content>
+      </ion-page>
+
+      <ion-page class="ion-page" id="PaginaMapaDeUsuarios">
+        <ion-header>
+          <ion-toolbar>
+            <ion-buttons>
+              <ion-menu-button></ion-menu-button>
+            </ion-buttons>
+          </ion-toolbar>
+        </ion-header>
+        <ion-content id="mapa"> </ion-content>
       </ion-page>
     </ion-app>
 

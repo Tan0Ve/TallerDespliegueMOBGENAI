@@ -17,6 +17,7 @@ function agregarEventos() {
   document
     .querySelector("#btnIngresarJugador")
     .addEventListener("click", cargarDatosJugador);
+  document.querySelector("#selectFiltro").addEventListener("ionChange", filtrarJugadoresPorSelecction)
 }
 
 function mostrarPagina(event) {
@@ -28,6 +29,8 @@ function mostrarPagina(event) {
   } else if (paginaDestino === "/") {
     document.querySelector("#paginaLogin").style.display = "block";
   } else if (paginaDestino === "/HomeUsuario") {
+    CargarFiltroPorSeleccionHome();
+    obtenerJugadoresUsuario();
     document.querySelector("#paginaHomeUsuario").style.display = "block";
   } else if (paginaDestino === "/Logout") {
     localStorage.clear();
@@ -37,6 +40,8 @@ function mostrarPagina(event) {
     cargarPosiciones();
     cargarPaises();
     document.querySelector("#paginaAgregarJugador").style.display = "block";
+  } else if (paginaDestino === "/Mapa") {
+    document.querySelector("#PaginaMapaDeUsuarios").style.display = "block";
   }
 }
 
@@ -45,6 +50,8 @@ function navegar(roouter) {
   if (paginaDestino === "/Login") {
     let token = localStorage.getItem("token");
     if (token) {
+      CargarFiltroPorSeleccionHome()
+      obtenerJugadoresUsuario();
       document.querySelector("#paginaHomeUsuario").style.display = "block";
     }
     document.querySelector("#paginaLogin").style.display = "block";
@@ -279,10 +286,14 @@ async function AgregarJugador(pais, nombre, posicion, nacimiento, comentario) {
   }
 }
 
-async function obtenerJugadores() {
+async function obtenerJugadoresUsuario() {
   try {
     let token = localStorage.getItem("token");
+    let selecciones = await obtenerSelecciones();
     let datos;
+    let lista = document.querySelector("#listJugadores");
+    let jugadores;
+    lista.innerHTML = "";
     if (token) {
       let response = await fetch(`${urlBaseAPI}/jugadores`, {
         headers: {
@@ -292,17 +303,46 @@ async function obtenerJugadores() {
       });
       if (response.status === 401) {
         mostrarMensaje("ocurrio un error debes iniciar sesion");
+        root.push("/");
       } else {
         datos = await response.json();
       }
       if (response.status === 404) {
         mostrarMensaje(datos.mensaje);
       } else if (response.ok) {
+        for (let jugador of datos.jugadores) {
+          jugadores = datos.jugadores;
+          let seleccionCorrespondiente = selecciones.find(function (seleccion) {
+            return seleccion.id === jugador.idSeleccion;
+          });
+          lista.innerHTML += `<ion-item>${jugador.nombre} - ${seleccionCorrespondiente.emoji} - <ion-button onclick="EliminarJugador(${jugador.id})" color="danger">Eliminar</ion-button></ion-item>`;
+        }
       }
     }
   } catch (error) {
     mostrarMensaje(error.message);
   }
+  return jugadores;
+}
+
+async function obtenerSelecciones() {
+  let token = localStorage.getItem("token");
+  let datos;
+  if (token) {
+    let response = await fetch(`${urlBaseAPI}/selecciones`, {
+      headers: {
+        "Content-type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (response.status === 401) {
+      mostrarMensaje("ocurrio un error vuelve a iniciar sesion");
+      root.push("/");
+    } else {
+      datos = await response.json();
+    }
+  }
+  return datos.selecciones;
 }
 
 function mostrarMensaje(mensaje) {
@@ -312,4 +352,84 @@ function mostrarMensaje(mensaje) {
   toast.duration = 1500;
   document.body.append(toast);
   toast.present();
+}
+
+//#region map
+//MAPA
+let latitud;
+let longitud;
+if (navigator.geolocation) {
+  console.log("Permite Geolocalizacion");
+  navigator.geolocation.getCurrentPosition(obtenerCoordenadas, error);
+} else {
+  console.log("No permite geolocalizacion");
+}
+
+function obtenerCoordenadas(position) {
+  latitud = position.coords.latitude;
+  longitud = position.coords.longitude;
+  mostrarMapa();
+}
+function error(error) {
+  console.log(error);
+}
+function mostrarMapa() {
+  var map = L.map("mapa").setView([latitud, longitud], 13);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution:
+      '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  }).addTo(map);
+}
+//#endregion
+
+async function EliminarJugador(idJugador) {
+  try {
+    let token = localStorage.getItem("token");
+    let datos;
+    if (token) {
+      let response = await fetch(`${urlBaseAPI}/jugadores/${idJugador}`,
+        {
+          method : "DELETE",
+          headers : {
+            "Content-Type" : "application/json",
+            Authorization : `Bearer ${token}`
+          }
+        }
+      )
+      if(response.status === 401){
+        mostrarMensaje("ocurrio un error vuelve a iniciar sesion")
+        root.push("/");
+      }else{
+        datos = await response.json();
+        root.push("/HomeUsuario");
+        mostrarMensaje(datos.mensaje);
+      }
+    }
+  } catch (error) {
+    mostrarMensaje(error.message);
+  }
+}
+
+async function CargarFiltroPorSeleccionHome(){
+  let selecciones = await obtenerSelecciones();
+  let select = document.querySelector("#selectFiltro");
+  select.innerHTML = "";
+
+  for(let seleccion of selecciones){
+    select.innerHTML += `<ion-select-option value="${seleccion.id}">${seleccion.nombre}</ion-select-option>`
+  }
+}
+
+async function filtrarJugadoresPorSelecction(event){
+  try{
+    let idSeleccion = event.detail.value;
+    let jugadores = obtenerJugadoresUsuario();
+    let token = localStorage.getItem("token");
+    if(token){
+
+    }
+  }catch(error){
+    error.message;
+  }
 }
