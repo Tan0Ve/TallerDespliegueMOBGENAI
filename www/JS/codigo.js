@@ -17,7 +17,9 @@ function agregarEventos() {
   document
     .querySelector("#btnIngresarJugador")
     .addEventListener("click", cargarDatosJugador);
-  document.querySelector("#selectFiltro").addEventListener("ionChange", filtrarJugadoresPorSelecction)
+  document
+    .querySelector("#btnFiltrarJugador")
+    .addEventListener("click", filtrarJugadoresPorSelecction);
 }
 
 function mostrarPagina(event) {
@@ -50,7 +52,7 @@ function navegar(roouter) {
   if (paginaDestino === "/Login") {
     let token = localStorage.getItem("token");
     if (token) {
-      CargarFiltroPorSeleccionHome()
+      CargarFiltroPorSeleccionHome();
       obtenerJugadoresUsuario();
       document.querySelector("#paginaHomeUsuario").style.display = "block";
     }
@@ -80,6 +82,7 @@ function cargarPaises() {
       })
       .then(function (data) {
         let selects = document.querySelectorAll(".selectPaises");
+        console.log(data);
         for (let select of selects) {
           select.innerHTML = "";
           for (let pais of data.paises) {
@@ -292,7 +295,7 @@ async function obtenerJugadoresUsuario() {
     let selecciones = await obtenerSelecciones();
     let datos;
     let lista = document.querySelector("#listJugadores");
-    let jugadores;
+    let jugadores = null;
     lista.innerHTML = "";
     if (token) {
       let response = await fetch(`${urlBaseAPI}/jugadores`, {
@@ -311,18 +314,20 @@ async function obtenerJugadoresUsuario() {
         mostrarMensaje(datos.mensaje);
       } else if (response.ok) {
         for (let jugador of datos.jugadores) {
-          jugadores = datos.jugadores;
           let seleccionCorrespondiente = selecciones.find(function (seleccion) {
             return seleccion.id === jugador.idSeleccion;
           });
+
           lista.innerHTML += `<ion-item>${jugador.nombre} - ${seleccionCorrespondiente.emoji} - <ion-button onclick="EliminarJugador(${jugador.id})" color="danger">Eliminar</ion-button></ion-item>`;
         }
       }
     }
+    if (jugadores) {
+      return jugadores;
+    }
   } catch (error) {
     mostrarMensaje(error.message);
   }
-  return jugadores;
 }
 
 async function obtenerSelecciones() {
@@ -358,6 +363,7 @@ function mostrarMensaje(mensaje) {
 //MAPA
 let latitud;
 let longitud;
+let map;
 if (navigator.geolocation) {
   console.log("Permite Geolocalizacion");
   navigator.geolocation.getCurrentPosition(obtenerCoordenadas, error);
@@ -374,35 +380,80 @@ function error(error) {
   console.log(error);
 }
 function mostrarMapa() {
-  var map = L.map("mapa").setView([latitud, longitud], 13);
+  if (map) {
+    map.remove();
+  }
+  map = L.map("mapa").fitWorld();
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
     attribution:
       '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);
+  agregarMarcadoresDeUsuarios();
+}
+
+async function agregarMarcadoresDeUsuarios() {
+  let paises = await obtenerCoordsPaises();
+  let usuariosPorPais = await ObtenerCantidadUsuarioPorPais();
+
+  for (let unPais of paises) {
+    for (let unaCantidadUsuarios of usuariosPorPais) {
+      if (unaCantidadUsuarios.nombre === unPais.nombre) {
+        let marker = L.marker([unPais.latitud, unPais.longitud]).addTo(map);
+
+        marker.bindTooltip(
+          `${unaCantidadUsuarios.cantidadDeUsuarios} Personas registradas`,
+        );
+      }
+    }
+  }
 }
 //#endregion
+async function ObtenerCantidadUsuarioPorPais() {
+  try {
+    let token = localStorage.getItem("token");
+    let response = await fetch(`${urlBaseAPI}/usuariosPorPais`, {
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    let data = await response.json();
+    console.log(data.paises);
+    return data.paises;
+  } catch (error) {
+    mostrarMensaje(error.message);
+  }
+}
+async function obtenerCoordsPaises() {
+  let response = await fetch(`${urlBaseAPI}/paises`, {
+    headers: {
+      "Content-Type": "application/json",
+    },
+  });
+
+  let data = await response.json();
+  return data.paises;
+}
 
 async function EliminarJugador(idJugador) {
   try {
     let token = localStorage.getItem("token");
     let datos;
     if (token) {
-      let response = await fetch(`${urlBaseAPI}/jugadores/${idJugador}`,
-        {
-          method : "DELETE",
-          headers : {
-            "Content-Type" : "application/json",
-            Authorization : `Bearer ${token}`
-          }
-        }
-      )
-      if(response.status === 401){
-        mostrarMensaje("ocurrio un error vuelve a iniciar sesion")
+      let response = await fetch(`${urlBaseAPI}/jugadores/${idJugador}`, {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (response.status === 401) {
+        mostrarMensaje("ocurrio un error vuelve a iniciar sesion");
         root.push("/");
-      }else{
+      } else {
         datos = await response.json();
-        root.push("/HomeUsuario");
+        obtenerJugadoresUsuario();
         mostrarMensaje(datos.mensaje);
       }
     }
@@ -411,25 +462,74 @@ async function EliminarJugador(idJugador) {
   }
 }
 
-async function CargarFiltroPorSeleccionHome(){
+async function CargarFiltroPorSeleccionHome() {
   let selecciones = await obtenerSelecciones();
   let select = document.querySelector("#selectFiltro");
-  select.innerHTML = "";
+  select.innerHTML = `<ion-select-option value="-1">Sin Filtro</ion-select-option>`;
 
-  for(let seleccion of selecciones){
-    select.innerHTML += `<ion-select-option value="${seleccion.id}">${seleccion.nombre}</ion-select-option>`
+  for (let seleccion of selecciones) {
+    select.innerHTML += `<ion-select-option value="${seleccion.id}">${seleccion.nombre}</ion-select-option>`;
   }
 }
 
-async function filtrarJugadoresPorSelecction(event){
-  try{
-    let idSeleccion = event.detail.value;
-    let jugadores = obtenerJugadoresUsuario();
+async function filtrarJugadoresPorSelecction() {
+  try {
+    let selecciones = await obtenerSelecciones();
+    let idSeleccion = document.querySelector("#selectFiltro").value;
+    let jugadores = await obtenerJugadoresFiltrados(idSeleccion);
     let token = localStorage.getItem("token");
-    if(token){
-
+    let datos;
+    let lista = document.querySelector("#listJugadores");
+    lista.innerHTML = "";
+    if (token) {
+      if (jugadores.length > 0) {
+        for (let unJugador of jugadores) {
+          let seleccionCorrespondiente = selecciones.find(function (seleccion) {
+            return seleccion.id === unJugador.idSeleccion;
+          });
+          lista.innerHTML += `<ion-item>${unJugador.nombre} - ${seleccionCorrespondiente.emoji} - <ion-button onclick="EliminarJugador(${unJugador.id})" color="danger">Eliminar</ion-button></ion-item>`;
+        }
+      }
     }
-  }catch(error){
+  } catch (error) {
     error.message;
+  }
+}
+
+async function obtenerJugadoresFiltrados(filtroIdSeleccion) {
+  try {
+    let token = localStorage.getItem("token");
+    let selecciones = await obtenerSelecciones();
+    let jugadoresObtenidos = [];
+
+    if (token) {
+      if (filtroIdSeleccion != "-1") {
+        let response = await fetch(`${urlBaseAPI}/jugadores`, {
+          headers: {
+            "Content-type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (response.status === 401) {
+          mostrarMensaje("Ocurrió un error, inicia sesión nuevamente");
+          root.push("/");
+        } else if (response.ok) {
+          let jugadores = await response.json();
+
+          for (let unJugador of jugadores.jugadores) {
+            if (unJugador.idSeleccion == filtroIdSeleccion) {
+              jugadoresObtenidos.push(unJugador);
+            }
+          }
+        }
+      } else {
+        obtenerJugadoresUsuario();
+      }
+    }
+
+    return jugadoresObtenidos;
+  } catch (error) {
+    mostrarMensaje(error.message);
   }
 }

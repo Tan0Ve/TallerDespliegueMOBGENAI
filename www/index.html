@@ -46,7 +46,16 @@
 
       <style>
         #mapa {
-          height: 180px;
+          body {
+            padding: 0;
+            margin: 0;
+          }
+          html,
+          body,
+          #map {
+            height: 100%;
+            width: 100vw;
+          }
         }
       </style>
 
@@ -163,9 +172,13 @@
           <h1>Jugadores agregados por</h1>
           <ion-list>
             <ion-item>
-              <ion-select label="Filtrar por seleccion" id="selectFiltro" label-placement="stacked">
-                <ion-select-option value="-1">Filtrar</ion-select-option>
+              <ion-select
+                label="Filtrar por seleccion"
+                id="selectFiltro"
+                label-placement="stacked"
+              >
               </ion-select>
+              <ion-button id="btnFiltrarJugador">Filtrar</ion-button>
             </ion-item>
           </ion-list>
 
